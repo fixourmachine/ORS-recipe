@@ -21,9 +21,9 @@ A compact, offline-ready calculator for scaling and adapting oral rehydration so
 
 - St Mark’s solution
 - WHO reduced-osmolarity ORS
-- Home-made "Dioralyte" style drink
-- Home-made "O.R.S. tablet" style drink
-- Home-made "Pedialyte" style drink
+- Dioralyte sachet preparation and reference composition (standard, 8 and 10 sachets/L, and Relief)
+- Clinova O.R.S. tablet preparation and reference composition
+- Pedialyte ready-to-use reference composition
 - Home-made "Pocari Sweat" style glucose drink
 
 Supported ingredient choices include:
@@ -55,7 +55,7 @@ Shared links intentionally contain the selected recipe data in the URL. Anyone r
 ## Running locally
 
 ```sh
-npm start
+python3 -m http.server 4173
 ```
 
 Then open:
@@ -67,15 +67,19 @@ http://127.0.0.1:4173
 ## Validation
 
 ```sh
-npm test
-npm run test:release
-npm run test:updates
+node --test
 ```
 
-These checks cover calculations, substitutions, sharing, printing, responsive layouts, recipe updates and offline operation.
+These tests cover the formulation model and share-key compatibility.
 
 ## Sources and calculation notes
 
 Formulae include links to their primary references, including BIFA, NHS Specialist Pharmacy Service, WHO, electronic Medicines Compendium, Guy’s and St Thomas’, Abbott and Otsuka.
+
+### What the substitutions match
+
+- “Match alkali” exchanges the modelled sodium citrate/bicarbonate ingredients while preserving total modelled sodium, potassium, chloride, and potential alkali. The app reports changes in citrate and bicarbonate. Separately sourced WHO/St Mark’s variants retain their published ingredient amounts and show any calculated differences.
+- Potential alkali from these sodium buffer salts is a stoichiometric estimate in mEq/L, assuming complete citrate metabolism; it is **not** the drink’s pH or titratable alkalinity, nor a clinical equivalence claim. Sodium dihydrogen citrate is specified as the anhydrous form ([FAO/JECFA](https://www.fao.org/fileadmin/user_upload/jecfa_additives/docs/Monograph1/Additive-402.pdf)).
+- LoSalt Original uses the specified UK label values and inferred chloride. A swap is refused if its sodium and chloride cannot be offset by the available table salt. A commercial sachet reference is not a raw-powder recipe.
 
 Published product composition is kept separate from calculated raw-ingredient composition. Unknown pH values remain unreported, and osmotic values are identified as reported, declared or calculated.

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 export const SPECIES = ['sodium','potassium','chloride','glucose','sucrose','citrate','bicarbonate','carbonate','calcium','magnesium','lactate','zinc'];
 const ingredient = (name,mw,ions,note='') => ({name,mw,ions,note,unit:'g'});
 export const INGREDIENTS = {
@@ -9,6 +9,7 @@ export const INGREDIENTS = {
   citrate0: ingredient('Trisodium citrate anhydrous',258.07,{sodium:3,citrate:1},'Different mass per mmol from the dihydrate.'),
   disodium0: ingredient('Disodium hydrogen citrate · anhydrous',236.09,{sodium:2,citrate:1}),
   disodium15: ingredient('Disodium hydrogen citrate · sesquihydrate',263.11,{sodium:2,citrate:1}),
+  monosodium0: ingredient('Sodium dihydrogen citrate · anhydrous',214.11,{sodium:1,citrate:1},'Monosodium citrate (E331(i)); confirm the anhydrous form.'),
   glucose0: ingredient('Glucose · anhydrous',180.156,{glucose:1},'Pure glucose, without additives.'),
   glucose1: ingredient('Glucose · monohydrate',198.171,{glucose:1},'Mass-adjusted when substituted for anhydrous glucose.'),
   sugar: ingredient('Table sugar',342.2965,{sucrose:1},'Sucrose is not glucose. Not an automatic ORS substitution.'),
@@ -25,7 +26,44 @@ export const INGREDIENTS = {
   productGlucose:{name:'Glucose · product specification',unit:'g',note:'The cited Dioralyte SmPC does not specify the hydration form; do not assume a household powder is equivalent.'},
   productCitrate:{name:'Disodium hydrogen citrate · product specification',unit:'g',note:'Not interchangeable with trisodium citrate. Exact hydration form is not specified in the cited SmPC.'}
 };
-export const BASE_INGREDIENTS = ['citrate2','bicarb'];
+export const BASE_INGREDIENTS = ['bicarb','citrate2','citrate0','disodium0','disodium15','monosodium0'];
+const ALKALI_EQUIV = {bicarb:1,citrate2:3,citrate0:3,disodium0:2,disodium15:2,monosodium0:1};
+export const BALANCE_TARGETS = ['sodium','potassium','chloride','alkali'];
+const BALANCE_TOLERANCE = 1e-6;
+export function compositionDelta(reference, proposed){
+ const before=calculate(reference),after=calculate(proposed);
+ return Object.fromEntries([...SPECIES,'alkali'].map(key=>[key,key==='alkali'?after.alkali-before.alkali:after.values[key]-before.values[key]]));
+}
+function verifyBalance(reference, proposed){
+ const delta=compositionDelta(reference,proposed);
+ const misses=BALANCE_TARGETS.filter(key=>Math.abs(delta[key])>BALANCE_TOLERANCE);
+ if(misses.length){
+  const names={sodium:'sodium',potassium:'potassium',chloride:'chloride',alkali:'potential alkali'};
+  throw Error('No exact match: '+misses.map(key=>names[key]+' '+(delta[key]>0?'+':'')+format(delta[key],4)+' '+(key==='alkali'?'mEq/L':'mmol/L')).join('; ')+'.');
+ }
+ return proposed;
+}
+export function wholeSachetReference(recipe){
+ return recipe.compositionMode==='published' && Number.isFinite(recipe.waterPerSachet);
+}
+export function baseChoices(recipe){
+ if(recipe.compositionMode==='published')return {};
+ const options={...recipe.baseOptions},buffers=recipe.ingredients.filter(row=>row.amount>0&&BASE_INGREDIENTS.includes(row.id));
+ if(!buffers.length||calculate(recipe).unknown.length)return options;
+ if(!recipe.baseOptions)options.original={label:'Original buffer ingredients'};
+ for(const id of BASE_INGREDIENTS)options['exact-'+id]={label:INGREDIENTS[id].name+' · match alkali',exact:true};
+ return options;
+}
+function withMatchedBuffer(recipe,replacement){
+ if(recipe.compositionMode==='published'||calculate(recipe).unknown.length)throw Error('Exact matching requires a fully specified ingredient formula.');
+ const original=recipe.ingredients.filter(row=>BASE_INGREDIENTS.includes(row.id));
+ const target=calculate(recipe).alkali;
+ if(!original.length||target<=0)throw Error('No sodium citrate or bicarbonate to substitute.');
+ const amount=target*INGREDIENTS[replacement].mw/(1000*ALKALI_EQUIV[replacement]);
+ const candidate={...recipe,ingredients:recipe.ingredients.filter(row=>!BASE_INGREDIENTS.includes(row.id)).concat({id:replacement,amount}),
+  spoons:undefined,substituted:true,variantNotes:[...(recipe.variantNotes||[]),'Calculated to preserve sodium, potassium, chloride and potential alkali. Citrate and bicarbonate concentrations, solution pH and clinical equivalence are not preserved by this rule.']};
+ return verifyBalance(recipe,candidate);
+}
 export const GLUCOSE_INGREDIENTS = ['glucose0','glucose1'];
 export const SALT_CHOICES = ['kcl','losalt'];
 const replaceIngredient = (recipe,current,replacement,amount,note) => ({
@@ -35,10 +73,12 @@ const replaceIngredient = (recipe,current,replacement,amount,note) => ({
  substituted:current!==replacement||recipe.substituted,
  variantNotes:[...(recipe.variantNotes||[]),...(note?[note]:[])]
 });
-export function defaultBaseChoice(recipe){return recipe.defaultBase||Object.keys(recipe.baseOptions||{})[0]||null;}
+export function defaultBaseChoice(recipe){const options=baseChoices(recipe);return recipe.defaultBase&&Object.hasOwn(options,recipe.defaultBase)?recipe.defaultBase:Object.keys(options)[0]||null;}
 export function withBase(recipe,choice){
- const option=recipe.baseOptions?.[choice];
- if(!option||!BASE_INGREDIENTS.includes(option.ingredient))throw Error('This formula has no verified base substitution.');
+ const option=Object.hasOwn(baseChoices(recipe),choice)?baseChoices(recipe)[choice]:null;
+ if(choice==='original'&&option)return recipe;
+ if(option?.exact)return withMatchedBuffer(recipe,choice.slice(6));
+ if(!option||!BASE_INGREDIENTS.includes(option.ingredient))throw Error('This formula has no supported base substitution.');
  const current=recipe.ingredients.find(row=>BASE_INGREDIENTS.includes(row.id));
  if(!current)throw Error('This formula has no replaceable base ingredient.');
  return replaceIngredient(recipe,current.id,option.ingredient,option.amount,option.note||'');
@@ -52,17 +92,18 @@ export function withGlucose(recipe,replacement){
  return replaceIngredient(recipe,current.id,replacement,amount,note);
 }
 export function withLoSalt(recipe){
+ if(recipe.compositionMode==='published')throw Error('Commercial product reference: no raw-salt substitution.');
  const k=recipe.ingredients.find(x=>x.id==='kcl'),salt=recipe.ingredients.find(x=>x.id==='nacl');
  if(!k||!salt||k.amount<=0||recipe.ingredients.some(x=>['losalt','losaltLabel'].includes(x.id)))throw Error('This formula cannot use the LoSalt substitution.');
  const blend=k.amount/74.5513*39.0983*1000/346;
  const remaining=salt.amount-blend*133/22.98976928*58.44277/1000;
- if(remaining<0)throw Error('LoSalt supplies more sodium than this formula allows.');
- return {...recipe,ingredients:recipe.ingredients.filter(x=>x.id!=='kcl').map(x=>x.id==='nacl'?{...x,amount:remaining}:x).concat({id:'losaltLabel',amount:blend}),spoons:undefined,substituted:true,variantNotes:[...(recipe.variantNotes||[]),'LoSalt is calculated from the supplied UK label and the separate table-salt mass is adjusted to preserve sodium and potassium targets.']};
+ if(remaining < -1e-10)throw Error('No exact match: enough LoSalt to match potassium adds '+format(-remaining*1000/58.44277,4)+' mmol/L more sodium and chloride than the table salt can offset.');
+ return verifyBalance(recipe,{...recipe,ingredients:recipe.ingredients.filter(x=>x.id!=='kcl').map(x=>x.id==='nacl'?{...x,amount:Math.max(0,remaining)}:x).concat({id:'losaltLabel',amount:blend}),spoons:undefined,substituted:true,variantNotes:[...(recipe.variantNotes||[]),'UK LoSalt Original label values are used to preserve modelled sodium, potassium, chloride and alkali. Chloride in the blend is inferred from its sodium and potassium.']});
 }
 export function validVolume(value){return Number.isFinite(value)&&value>=50&&value<=5000;}
 export function scaleRows(recipe,volume){if(!validVolume(volume))throw Error('Volume must be 50–5000 mL.');return recipe.ingredients.map(row=>({...row,amount:row.amount*volume/1000}));}
 export function calculate(recipe){
- const values=Object.fromEntries(SPECIES.map(x=>[x,0]));const unknown=[];
+ const values=Object.fromEntries(SPECIES.map(x=>[x,0]));const unknown=[];let alkali=0;
  for(const row of recipe.ingredients){const def=INGREDIENTS[row.id];if(!def)throw Error('Unknown ingredient');if(!row.amount)continue;
   if(row.id==='losaltLabel'){
    const na=row.amount*133/22.98976928,k=row.amount*346/39.0983;values.sodium+=na;values.potassium+=k;values.chloride+=na+k;unknown.push('LoSalt anticaking ingredients; chloride inferred');
@@ -70,10 +111,10 @@ export function calculate(recipe){
    if(!Number.isFinite(row.naclPercent)||!Number.isFinite(row.kclPercent)){unknown.push(def.name);continue;}
    const na=row.amount*row.naclPercent/100*1000/58.44277,k=row.amount*row.kclPercent/100*1000/74.5513;
    values.sodium+=na;values.potassium+=k;values.chloride+=na+k;if(row.naclPercent+row.kclPercent<100)unknown.push('LoSalt other ingredients');
-  }else if(def.mw){const mmol=row.amount*1000/def.mw;for(const [key,mult]of Object.entries(def.ions))values[key]+=mmol*mult;}
+  }else if(def.mw){const mmol=row.amount*1000/def.mw;alkali+=mmol*(ALKALI_EQUIV[row.id]||0);for(const [key,mult]of Object.entries(def.ions))values[key]+=mmol*mult;}
   else unknown.push(def.name);
  }
- return {values,unknown,osmolarity:unknown.length?null:Object.values(values).reduce((a,b)=>a+b,0)};
+ return {values,alkali,unknown,osmolarity:unknown.length?null:Object.values(values).reduce((a,b)=>a+b,0)};
 }
 export function spoonMeasure(recipe,row,volume){
  if(!recipe.spoons||!recipe.spoons[row.id])return null;

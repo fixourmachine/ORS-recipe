@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.4.1';
 export const SPECIES = ['sodium','potassium','chloride','glucose','sucrose','citrate','bicarbonate','carbonate','calcium','magnesium','lactate','zinc'];
 const ingredient = (name,mw,ions,note='') => ({name,mw,ions,note,unit:'g'});
 export const INGREDIENTS = {
@@ -45,6 +45,35 @@ function verifyBalance(reference, proposed){
 }
 export function wholeSachetReference(recipe){
  return recipe.compositionMode==='published' && Number.isFinite(recipe.waterPerSachet);
+}
+const RAW_DIORALYTE_IDS = new Set(['dioralyte','dioralyte-8','dioralyte-double']);
+
+/** Build a nominal target model, not a reconstruction of proprietary sachet ingredients. */
+export function rawPowderModel(reference){
+ if(!RAW_DIORALYTE_IDS.has(reference.id)||!wholeSachetReference(reference))return null;
+ const p=reference.published;
+ const keys=['sodium','potassium','chloride','glucose','citrate','bicarbonate'];
+ if(!p||keys.some(key=>!Number.isFinite(p[key])||p[key]<0))return null;
+ // Nominal disodium hydrogen citrate contributes two sodium and two potential
+ // alkali equivalents per mole. Do not infer the product's hydrate from the label mass.
+ const alkali=2*p.citrate+p.bicarbonate;
+ const nacl=p.chloride-p.potassium;
+ if(nacl<0||Math.abs(nacl+alkali-p.sodium)>BALANCE_TOLERANCE)return null;
+ const ingredients=[['glucose1',p.glucose],['nacl',nacl],['kcl',p.potassium],['citrate2',alkali/3]]
+  .map(([id,mmol])=>({id,amount:INGREDIENTS[id].mw*mmol/1000}));
+ const model={
+  id:reference.id+'-raw',referenceId:reference.id,name:reference.name.slice(0,78)+' · raw-powder model',
+  version:reference.version,group:'Raw-powder models · nominal targets',category:'Calculated raw-powder model',
+  description:'Uses nominal composition targets from the commercial reference, with specified raw ingredients. Not the labelled sachet composition.',
+  compositionMode:'calculated',volumeBasis:'final',ingredients,sources:reference.sources,
+  referenceTargets:Object.fromEntries([...keys.map(key=>[key,p[key]]),['alkali',alkali]]),
+  method:'Nominal calculation only; not a validated or clinically equivalent copy of Dioralyte. Quantities are for the stated final solution volume, not the amount of water added.',
+  warning:'Nominal model only. Not a validated or clinically equivalent copy of Dioralyte. Have a pharmacist or clinician review before use.',
+  basis:'Matches nominal sodium, potassium, chloride, glucose and potential alkali targets. The reference alkali estimate assumes disodium hydrogen citrate. Citrate concentration, pH, excipients and storage are not matched.'
+ };
+ const calc=calculate(model);
+ if(['sodium','potassium','chloride','glucose'].some(key=>Math.abs(calc.values[key]-p[key])>BALANCE_TOLERANCE)||Math.abs(calc.alkali-alkali)>BALANCE_TOLERANCE)return null;
+ return validateRecipe(model);
 }
 export function baseChoices(recipe){
  if(recipe.compositionMode==='published')return {};

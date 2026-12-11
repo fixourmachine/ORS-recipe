@@ -1,5 +1,5 @@
 import {createPrepView} from './prep.js?v=prep-1';
-import {APP_VERSION,INGREDIENTS,SPECIES,GLUCOSE_INGREDIENTS,baseChoices,compositionDelta,wholeSachetReference,calculate,scaleRows,spoonMeasure,validateRecipe,validatePack,validVolume,format,compareVersions,withBase,withGlucose,withLoSalt,defaultBaseChoice,encodeShareState,decodeShareState} from './model.js?v=1.4.0';
+import {APP_VERSION,INGREDIENTS,SPECIES,GLUCOSE_INGREDIENTS,baseChoices,compositionDelta,wholeSachetReference,rawPowderModel,calculate,scaleRows,spoonMeasure,validateRecipe,validatePack,validVolume,format,compareVersions,withBase,withGlucose,withLoSalt,defaultBaseChoice,encodeShareState,decodeShareState} from './model.js?v=1.4.1';
 const $=id=>document.getElementById(id), text=(id,value)=>$(id).textContent=value;
 const PACK_KEY='ors-pack-v3', LOCAL_KEY='ors-local-v1', INSTALL_KEY='ors-install-dismissed-v1';
 let saltChoice='kcl',baseChoice=null,glucoseChoice=null;
@@ -8,7 +8,8 @@ const read=(key)=>{try{return JSON.parse(localStorage.getItem(key));}catch{retur
 const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{canStore=false;text('storage-status','Local storage unavailable. Custom recipes and preferences cannot be saved.');return false;}};
 const node=(tag,content,cls)=>{const n=document.createElement(tag);if(content!==undefined)n.textContent=content;if(cls)n.className=cls;return n;};
 const prep=createPrepView({get:$,node,definitions:INGREDIENTS,format});
-const allRecipes=()=>[...pack.recipes,...local,...(sharedRecipe?[sharedRecipe]:[])];
+const sourceRecipes=()=>[...pack.recipes,...pack.recipes.map(rawPowderModel).filter(Boolean)];
+const allRecipes=()=>[...sourceRecipes(),...local,...(sharedRecipe?[sharedRecipe]:[])];
 function getCachedPack(){try{return validatePack(read(PACK_KEY));}catch{return null;}}
 function updateStatus(){text('connection',navigator.onLine?networkState:'Offline · saved recipes');}
 async function fetchPack(){
@@ -20,7 +21,7 @@ async function fetchPack(){
 }
 function populateRecipes(selected,reset=true){
  $('recipe').replaceChildren();const grouped=new Map();
- for(const r of pack.recipes){const label=r.group||'Source formulae';if(!grouped.has(label))grouped.set(label,[]);grouped.get(label).push(r);}
+ for(const r of sourceRecipes()){const label=r.group||'Source formulae';if(!grouped.has(label))grouped.set(label,[]);grouped.get(label).push(r);}
  for(const [label,recipes]of grouped){const group=node('optgroup');group.label=label;for(const r of recipes){const option=node('option',r.name);option.value=r.id;group.append(option);} $('recipe').append(group);}
  if(local.length){const group=node('optgroup');group.label='Custom recipes · this device';for(const r of local){const option=node('option',r.name);option.value=r.id;group.append(option);}$('recipe').append(group);}
  if(sharedRecipe){const group=node('optgroup');group.label='Shared recipe';const option=node('option',sharedRecipe.name);option.value=sharedRecipe.id;group.append(option);$('recipe').append(group);}
@@ -45,7 +46,7 @@ function syncUrl(){if(!booted||!recipe)return;const url=new URL(location.href);u
 function readSharedState(){try{const params=new URLSearchParams(location.hash.slice(1)),token=params.get('s');return token?decodeShareState(token):null;}catch{return null;}}
 function applySharedState(state){
  if(!state)return false;
- if(state.custom){sharedRecipe={...structuredClone(state.custom),id:'shared-recipe',shared:true,local:false};recipe=sharedRecipe;}else{recipe=pack.recipes.find(r=>r.id===state.r);if(!recipe)return false;}
+ if(state.custom){sharedRecipe={...structuredClone(state.custom),id:'shared-recipe',shared:true,local:false};recipe=sharedRecipe;}else{recipe=sourceRecipes().find(r=>r.id===state.r);if(!recipe)return false;}
  volume=state.v;mode=state.m;baseChoice=Object.hasOwn(baseChoices(recipe),state.b)?state.b:defaultBaseChoice(recipe);glucoseChoice=recipe.ingredients.some(r=>GLUCOSE_INGREDIENTS.includes(r.id))&&GLUCOSE_INGREDIENTS.includes(state.g)?state.g:recipe.ingredients.find(r=>GLUCOSE_INGREDIENTS.includes(r.id))?.id||null;saltChoice=state.s==='losalt'&&saltAvailableFor(recipe)?'losalt':'kcl';
  populateRecipes(recipe.id,false);return true;
 }
@@ -61,6 +62,11 @@ function renderPrint(active,values,rows,osm){
 function render(){
  const active=activeRecipe(),ready=recipe.volumeBasis==='ready',published=recipe.compositionMode==='published'?recipe.published:null;
  const options=baseChoices(recipe),baseAvailable=Object.keys(options).length>0,product=wholeSachetReference(recipe);
+ const companion=recipe.referenceId||rawPowderModel(recipe)?.id;
+ const viewButton=$('recipe-view');
+ viewButton.hidden=!companion;
+ viewButton.textContent=recipe.referenceId?'View commercial sachets':'Model from raw powders';
+ viewButton.onclick=companion?()=>populateRecipes(companion):null;
  const changedBase=baseChoice&&baseChoice!==defaultBaseChoice(recipe)&&!active.calculationError;
  const substitutionError=active.calculationError;
  text('substitution-result',substitutionError?substitutionError+' Original formula shown.':'');$('substitution-result').hidden=!substitutionError;
@@ -84,18 +90,19 @@ function render(){
  prep.render(active,substitutionError?[]:rows,volume);
  text('precision-note',product?'Use whole sachets, not weights of separate powders.':ready?'Pour the required volume without adding water.':rows.some(r=>r.amount>0&&r.amount<.05)?'This batch includes a mass below 50 mg; use a suitable milligram scale.':rows.some(r=>r.amount>0&&r.amount<1)?'This batch includes sub-gram quantities; use suitable scales.':'Use a calibrated scale for reproducible weights.');
  const calc=calculate(active),values=published||calc.values,useLoSalt=saltChoice==='losalt'&&!substitutionError;renderProfile(values);
- text('composition-kind',published?'Commercial product reference · not calculated from raw powders':calc.unknown.length?'Known-ingredient subtotal':'Calculated from shown ingredients');
+ text('composition-kind',recipe.referenceId?'Calculated raw-powder model · nominal product targets':published?'Commercial product reference · not calculated from raw powders':calc.unknown.length?'Known-ingredient subtotal':'Calculated from shown ingredients');
  const names={sodium:'Sodium · Na⁺',potassium:'Potassium · K⁺',chloride:'Chloride · Cl⁻',glucose:'Glucose',sucrose:'Sucrose',citrate:'Citrate',bicarbonate:'Bicarbonate',carbonate:'Carbonate',calcium:'Calcium · Ca²⁺',magnesium:'Magnesium · Mg²⁺',lactate:'Lactate',zinc:'Zinc · Zn²⁺'},optional=['sucrose','carbonate','calcium','magnesium','lactate','zinc'];
  $('concentrations').replaceChildren();for(const key of SPECIES){if(optional.includes(key)&&(!published&&!values[key]||published&&values[key]===undefined))continue;const row=node('div'),known=values[key]!==undefined,dd=node('dd',known?format(values[key],0):'—');if(known){dd.title=`${format(values[key],4)} mmol/L before rounding`;dd.setAttribute('aria-label',`${format(values[key],4)} mmol per litre; displayed rounded`);}else dd.title='Not established for this product';row.append(node('dt',names[key]),dd);$('concentrations').append(row);}
  let osm=recipe.osmotic;if(recipe.osmoticAppliesToBase&&baseChoice!==recipe.osmoticAppliesToBase)osm=null;if(useLoSalt||changedBase)osm=null;if(!osm&&!published&&calc.osmolarity!==null)osm={value:calc.osmolarity,unit:'mOsm/L',kind:'Calculated ideal osmolarity'};text('osm-label',osm?.kind||'Osmotic value');text('osmolarity',osm?`${osm.kind.startsWith('Calculated')?'≈ ':''}${format(osm.value,0)}`:'Not verified');text('osm-unit',osm?.unit||'No sourced value');
  $('alkali-summary').hidden=!!published;
  text('alkali-summary',`Potential alkali from sodium citrate and bicarbonate: ${format(calc.alkali,3)} mEq/L${calc.unknown.length?' (known subtotal)':''}. Not solution pH.`);
- const showDelta=!published&&active.substituted&&!substitutionError;
+ const showDelta=!published&&(!!recipe.referenceTargets||active.substituted)&&!substitutionError;
  $('balance-delta').hidden=!showDelta;
- const changes=showDelta?Object.entries(compositionDelta(recipe,active)).filter(([,value])=>Math.abs(value)>1e-6):[];
+ const referenceDelta=recipe.referenceTargets?Object.fromEntries(Object.entries(recipe.referenceTargets).map(([key,target])=>[key,(key==='alkali'?calc.alkali:values[key])-target])):null;
+ const changes=showDelta?Object.entries(referenceDelta||compositionDelta(recipe,active)).filter(([,value])=>Math.abs(value)>1e-6):[];
  const deltaText=changes.map(([key,value])=>`${names[key]||'Potential alkali'} ${value>0?'+':''}${format(value,4)} ${key==='alkali'?'mEq/L':'mmol/L'}`).join('; ');
- const targetsChanged=changes.some(([key])=>['sodium','potassium','chloride','alkali'].includes(key));
- text('balance-delta',showDelta?`Compared with original: ${targetsChanged?'electrolyte or alkali targets changed.':'modelled Na, K, Cl and potential alkali unchanged.'}${deltaText?' Differences: '+deltaText+'.':''}`:'');
+ const targetsChanged=changes.some(([key])=>['sodium','potassium','chloride','alkali'].includes(key)||(referenceDelta&&key==='glucose'));
+ text('balance-delta',showDelta?`${referenceDelta?'Compared with nominal product targets':'Compared with original'}: ${targetsChanged?'electrolyte or alkali targets changed.':referenceDelta?'modelled Na, K, Cl, glucose and potential alkali match.':'modelled Na, K, Cl and potential alkali unchanged.'}${deltaText?' Differences: '+deltaText+'.':''}`:'');
  text('ratio',values.sodium&&values.glucose?`${format(values.sodium/values.glucose,2)}:1`:'—');
  $('unknowns').hidden=!!published||!calc.unknown.length;text('unknowns',`Unmodelled contributions: ${calc.unknown.join(', ')}. Displayed electrolyte amounts may underestimate the totals.`);
  text('carbohydrate',recipe.carbohydrateGL===undefined?'':`${recipe.carbohydrateForm||'Carbohydrate'}: ${format(recipe.carbohydrateGL,1)} g/L · ${format(recipe.carbohydrateGL*volume/1000,1)} g in this batch.`);$('carbohydrate').hidden=recipe.carbohydrateGL===undefined;

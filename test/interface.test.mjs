@@ -78,6 +78,34 @@ test('interface presents calculated substitutions and commercial sachets separat
   assert.deepEqual(displayed,[na,k]);
   assert.match(get('composition-kind').textContent,/Commercial product reference/);
  }
+ for(const id of ['dioralyte-8','dioralyte-double']){
+  select('recipe',id);
+  assert.equal(get('recipe-view').hidden,false);
+  assert.equal(get('recipe-view').textContent,'Model from raw powders');
+  get('recipe-view').onclick();
+  assert.equal(get('recipe').value,id+'-raw');
+  assert.equal(get('glucose-choice').value,'glucose1');
+  assert.match(get('ingredients').textContent,/Glucose · monohydrate/);
+  assert.match(get('ingredients').textContent,/Trisodium citrate dihydrate/);
+  assert.match(get('balance-delta').textContent,/nominal product targets.*glucose and potential alkali match.*Citrate −|nominal product targets.*glucose and potential alkali match.*Citrate -/);
+  select('salt-choice','losalt');
+  assert.match(get('ingredients').textContent,/LoSalt Original/);
+  assert.doesNotMatch(get('ingredients').textContent,/Potassium chloride/);
+  assert.match(get('print-method').textContent,/not a validated or clinically equivalent copy/);
+  get('volume').valueAsNumber=500;get('volume').events.input();
+  assert.equal(get('prep-tools').hidden,false);
+  assert.equal(get('prep-grid').findAll(e=>e.type==='checkbox').length,20);
+  assert.match(get('prep-weight').textContent,/across 5 tubes/);
+  const state=location.hash;
+  assert.ok(state.startsWith('#s='));
+  get('recipe-view').onclick();
+  assert.equal(get('recipe').value,id);
+  assert.equal(get('prep-tools').hidden,true);
+  assert.equal(get('salt-option').hidden,true);
+ }
+ select('recipe','dioralyte-relief');
+ assert.equal(get('recipe-view').hidden,true);
+
 });
 
 test('offline shell lists the exact versioned app, prep, model and style URLs',()=>{

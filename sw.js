@@ -1,6 +1,6 @@
-const VERSION='1.3.0',CACHE=`ors-shell-${VERSION}`;
+const VERSION='1.3.0-prep.1',CACHE=`ors-shell-${VERSION}`;
 const ROOT=new URL('./',self.location.href);
-const FILES=['./','./index.html','./app.js?v=1.3.0','./model.js?v=1.3.0','./style.css?v=1.3.0','./tokens.css?v=1.3.0','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./data/recipes-v2.json'];
+const FILES=['./','./index.html','./app.js?v=prep-1','./prep.js?v=prep-1','./model.js?v=1.3.0','./style.css?v=prep-1','./tokens.css?v=1.3.0','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./data/recipes-v2.json'];
 const absolute=p=>new URL(p,ROOT).href;
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(absolute))));});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('ors-shell-')&&key!==CACHE)await caches.delete(key);await self.clients.claim();})());});

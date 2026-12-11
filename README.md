@@ -10,6 +10,7 @@ A compact, offline-ready calculator for scaling and adapting oral rehydration so
 - Installable as a lightweight app
 - Scales recipes from 50 mL to 5 L
 - Weight or spoon measurements where supported
+- Ingredient checks for one tube, a batch grid for up to ten, and an expected dry mass for recipes measured entirely in grams
 - Composition displayed in mmol/L
 - Shareable recipe URLs
 - Clean printable recipes

@@ -37,3 +37,17 @@
  #print-sheet>footer{position:fixed;bottom:0;left:0;right:0;margin:0;padding-top:3mm;border-top:1px solid var(--color-border);display:flex;justify-content:space-between;gap:8mm;font-size:7.5pt;color:var(--color-muted)}
  #print-sheet>footer p{max-width:65%;margin:0}
 }
+
+/* Prep checklist: keep wide batches inside a scroll region. */
+.prep-tools{margin:12px 0;padding:12px;border:1px solid var(--color-border);border-radius:var(--radius-control)}
+.prep-tools p+p,.prep-tools p+div,.prep-tools div+p{margin-top:6px}
+.prep-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.prep-scroll{overflow-x:auto;max-width:100%;isolation:isolate}
+.prep-grid{border-collapse:separate;border-spacing:0;width:100%;text-align:center;font-size:.9rem}
+.prep-grid td,.prep-grid th{padding:2px 4px;border-bottom:1px solid var(--color-border);min-width:52px}
+.prep-grid th:first-child{position:sticky;left:0;z-index:1;min-width:112px;max-width:140px;text-align:left;background:var(--color-paper);overflow-wrap:anywhere}
+.prep-grid th small{display:block;font-weight:400}
+.prep-grid input[type=checkbox],.ingredient input.prep-inline{width:44px;height:44px;min-height:44px;flex:none;margin:0;vertical-align:middle;accent-color:var(--color-accent);cursor:pointer}
+.ingredient.prep-line{grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px}
+@media(max-width:359px){.ingredient.prep-line{grid-template-columns:44px minmax(0,1fr)}.ingredient.prep-line .ingredient-amount{grid-column:2}}
+#prep-weight{font-weight:700}

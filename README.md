@@ -76,6 +76,10 @@ These tests cover the formulation model and share-key compatibility.
 
 Formulae include links to their primary references, including BIFA, NHS Specialist Pharmacy Service, WHO, electronic Medicines Compendium, Guy’s and St Thomas’, Abbott and Otsuka.
 
+### Commercial references and raw-powder models
+
+Standard Dioralyte, 8 sachets/L and double strength have a **Model from raw powders** view. Use the glucose, base and potassium salt selectors to compare specified powders. These models target the nominal published electrolyte and glucose figures and inferred potential alkali, not the manufacturer’s exact formulation. The display shows citrate differences explicitly. Dioralyte Relief, tablets and ready-to-drink products remain reference-only here.
+
 ### What the substitutions match
 
 - “Match alkali” exchanges the modelled sodium citrate/bicarbonate ingredients while preserving total modelled sodium, potassium, chloride, and potential alkali. The app reports changes in citrate and bicarbonate. Separately sourced WHO/St Mark’s variants retain their published ingredient amounts and show any calculated differences.

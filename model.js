@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.4.1';
+export const APP_VERSION = '1.5.6';
 export const SPECIES = ['sodium','potassium','chloride','glucose','sucrose','citrate','bicarbonate','carbonate','calcium','magnesium','lactate','zinc'];
 const ingredient = (name,mw,ions,note='') => ({name,mw,ions,note,unit:'g'});
 export const INGREDIENTS = {

@@ -8,8 +8,10 @@ A compact, offline-ready calculator for scaling and adapting oral rehydration so
 
 - Works offline after the first successful load
 - Installable as a lightweight app
-- Scales recipes from 50 mL to 5 L
-- Weight or spoon measurements where supported
+- Scales supported formulas from 50 mL to 5 L, with whole sachet and tablet checks
+- Fixed one-litre household fallback with level measuring spoons
+- Grams or source-listed spoon measures at 1 L
+- Ingredient checklist, screen wake lock where supported, and a local discard time for the household fallback and standard St Mark’s recipe
 - Ingredient checks for one tube, a batch grid for up to ten, and an expected dry mass for recipes measured entirely in grams
 - Composition displayed in mmol/L
 - Shareable recipe URLs
@@ -19,6 +21,7 @@ A compact, offline-ready calculator for scaling and adapting oral rehydration so
 
 ## Included recipes
 
+- Household sugar and salt solution for when ORS sachets are unavailable
 - St Mark’s solution
 - WHO reduced-osmolarity ORS
 - Dioralyte sachet preparation and reference composition (standard, 8 and 10 sachets/L, and Relief)
@@ -44,7 +47,9 @@ Load the app successfully once before relying on it without a connection.
 
 The selected recipe, volume and ingredient choices are encoded in the URL. Use **Share** to send a recipe or save it as a bookmark.
 
-Use **Print** to make a clean paper copy or save the recipe as a PDF.
+Use **Print** to make a copy with the selected amounts, preparation instructions and sources. Checklist marks and discard times stay on this device.
+
+The redesigned app uses `data/recipes-v3.json`. The previous pack remains available at its original URL so older installed versions never open the fixed-volume household recipe with scaling controls.
 
 ## Privacy
 

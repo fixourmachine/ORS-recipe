@@ -20,7 +20,7 @@ class Element {
   findAll(p){return this.children.flatMap(c=>[...(p(c)?[c]:[]),...c.findAll(p)]);}
   querySelectorAll(q){return this.findAll(c=>c.classList.contains(q.slice(1)));}
 }
-const ids=['ingredients','prep-tubes','prep-grid','prep-progress','prep-reset','prep-grid-wrap','prep-volume','prep-weight','prep-weight-note','prep-tools'];
+const ids=['ingredients','prep-tubes','prep-grid','prep-progress','prep-reset','prep-grid-wrap','prep-volume','prep-weight','prep-weight-note','prep-tools','dry-check'];
 test('1, 2 and 5 tube controls show independent checks and the correct totals',()=>{
   const els=Object.fromEntries(ids.map(id=>[id,new Element('div')]));
   const get=id=>els[id];
@@ -36,21 +36,26 @@ test('1, 2 and 5 tube controls show independent checks and the correct totals',(
   render(recipe,500);
   const single=get('ingredients').querySelectorAll('.prep-inline');
   assert.equal(single.length,3);
-  assert.equal(get('prep-weight').textContent,'Expected dry weight: 13 g.');
+  assert.equal(get('dry-check').children[0].children[2].textContent,'13 g');
+  assert.equal(get('dry-check').children[0].children[0].attrs['aria-label'],'Verify total dry weight');
+  mark(get('dry-check').children[0].children[0]);
   mark(single[2]);
+  assert.equal(get('dry-check').children[0].children[0].checked,false);
+  mark(get('dry-check').children[0].children[0]);
   changeCount(2);
+  assert.equal(named('Verify total dry weight for tube 1').checked,true);
+  assert.equal(named('Verify total dry weight for tube 2').checked,false);
   assert.equal(named(`Added ${INGREDIENTS.nacl.name} to tube 1`).checked,true);
   assert.equal(named(`Added ${INGREDIENTS.nacl.name} to tube 2`).checked,false);
   mark(named(`Added ${INGREDIENTS.nacl.name} to tube 2`));
   changeCount(5);
-  assert.equal(get('prep-grid').findAll(c=>c.type==='checkbox').length,15);
+  assert.equal(get('prep-grid').findAll(c=>c.type==='checkbox').length,20);
   assert.equal(named(`Added ${INGREDIENTS.nacl.name} to tube 5`).checked,false);
-  assert.equal(get('prep-progress').textContent,'2 of 15 ingredient checks marked.');
-  assert.equal(get('prep-weight').textContent,'Expected dry weight: 13 g per tube · 65 g across 5 tubes.');
+  assert.equal(get('prep-weight').textContent,'Total for 5 tubes: 65 g.');
   prep.setInvalid(true);
   assert.equal(named(`Added ${INGREDIENTS.nacl.name} to tube 2`).disabled,true);
   render(recipe,1000);
-  assert.equal(get('prep-progress').textContent,'0 of 15 ingredient checks marked.');
+  assert.equal(named('Verify total dry weight for tube 1').checked,false);
   render({...recipe,waterPerSachet:125},500);
   assert.equal(get('prep-tools').hidden,true);
 });

@@ -403,3 +403,16 @@ test('source disclosure switches from manufacturer to dilution guidance and raw-
  app.get('recipe-view').onclick();trigger.events.click();
  assert.match(panel.textContent,/not directly validated/);
 });
+
+test('whey calculator saves a regular local custom recipe and restores it',async()=>{
+ const {get,storage,location}=await bootApp();
+ assert.match(get('whey-preview').textContent,/12.5 g/);
+ get('whey-form').onsubmit({preventDefault(){}});
+ const saved=JSON.parse(storage.get('ors-local-v1'))[0];
+ assert.equal(saved.ingredients[0].id,'wheyIsolate');
+ assert.equal(saved.ingredients[0].wpi.proteinPercent,90);
+ assert.match(get('profile').textContent,/Potassium not established/);
+ assert.equal(stateFromHash(location.hash).v,250);
+ const reopened=await bootApp('',storage);reopened.select('recipe',saved.id);
+ assert.match(reopened.get('profile').textContent,/45 g\/L protein/);
+});

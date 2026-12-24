@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.5.8';
+export const APP_VERSION = '1.5.9';
 export const SPECIES = ['sodium','potassium','chloride','glucose','sucrose','citrate','bicarbonate','carbonate','calcium','magnesium','lactate','zinc'];
 const ingredient = (name,mw,ions,note='') => ({name,mw,ions,note,unit:'g'});
 export const INGREDIENTS = {
@@ -16,6 +16,7 @@ export const INGREDIENTS = {
   calciumLactate5: ingredient('Calcium lactate pentahydrate',308.30,{calcium:1,lactate:2},'Use the pentahydrate form; other hydration forms require a different mass.'),
   magnesiumCarbonate: ingredient('Magnesium carbonate · anhydrous',84.313,{magnesium:1,carbonate:1},'Use anhydrous MgCO₃; hydrated or basic magnesium carbonate requires a different mass.'),
   losaltLabel: {name:'LoSalt Original · supplied UK label',unit:'g',note:'133 mg sodium and 346 mg potassium per gram. Chloride is inferred from Na/K as chloride salts; anticaking ingredients are not fully modelled.'},
+  wheyIsolate: {name:'Whey protein isolate · label specification',unit:'g',note:'Contains milk. Use the exact powder specification saved with this recipe; unknown minerals and osmolality are not inferred.'},
   rice: {name:'Pre-cooked rice powder',unit:'g',note:'Starch and protein mixture, not pure glucose. Molecular distribution and free glucose are not specified.'},
   reliefCitrate: {name:'Sodium citrate · Relief specification',unit:'g',note:'Use the exact product specification; raw-powder equivalence is not established.'},
   pedialyte: {name:'Pedialyte unflavoured · ready-to-use',unit:'mL',note:'US oral electrolyte solution, 59 mL presentation. Individual manufacturing amounts are not disclosed.'},
@@ -131,10 +132,33 @@ export function withLoSalt(recipe){
 }
 export function validVolume(value){return Number.isFinite(value)&&value>=50&&value<=5000;}
 export function scaleRows(recipe,volume){if(!validVolume(volume))throw Error('Volume must be 50–5000 mL.');return recipe.ingredients.map(row=>({...row,amount:row.amount*volume/1000}));}
+export function validateWheySpec(wpi){
+ if(!wpi||!Number.isFinite(wpi.proteinPercent)||wpi.proteinPercent<=0||wpi.proteinPercent>100)throw Error('Enter as-sold protein purity greater than 0 and at most 100%.');
+ for(const key of ['sodiumMg100','calciumMg100','carbohydrateG100']){
+  const max=key==='carbohydrateG100'?100:100000;
+  if(!Number.isFinite(wpi[key])||wpi[key]<0||wpi[key]>max)throw Error('Invalid whey label value: '+key);
+ }
+ if(wpi.proteinPercent+wpi.carbohydrateG100>100)throw Error('Protein and carbohydrate exceed 100% of powder mass.');
+ return wpi;
+}
+export function makeWheyRecipe({name='Whey ORS – Rud 2024 adaptation',proteinGL=45,proteinPercent=90,sodiumMg100=200,calciumMg100=450,carbohydrateG100=2.3,glucoseGL=32,sodiumMM=40}={}){
+ const wpi=validateWheySpec({proteinPercent,sodiumMg100,calciumMg100,carbohydrateG100});
+ for(const [n,label,min,max] of [[proteinGL,'Protein',0.01,1000],[glucoseGL,'Added glucose',0,1000],[sodiumMM,'Total sodium',0,5000]])if(!Number.isFinite(n)||n<min||n>max)throw Error('Invalid target: '+label);
+ const amount=proteinGL*100/proteinPercent;
+ const intrinsic=amount*sodiumMg100/100/22.98976928;
+ if(intrinsic>sodiumMM+1e-9)throw Error('The whey alone exceeds the sodium target. Reduce protein or increase sodium target.');
+ const salt=Math.max(0,sodiumMM-intrinsic)*INGREDIENTS.nacl.mw/1000;
+ return validateRecipe({id:'whey-draft',name:name.trim(),version:'1',ingredients:[{id:'wheyIsolate',amount,wpi},{id:'glucose0',amount:glucoseGL},{id:'nacl',amount:salt}],compositionMode:'calculated',volumeBasis:'final',category:'Experimental whey formulation',carbohydrateForm:'Added glucose + whey carbohydrate',description:'Calculated whey isolate formulation inspired by Rud et al. (2024); not an exact reproduction.',warning:'Experimental supplementary drink, contains milk. Not a substitute for prescribed high-sodium ORS. Have the formulation reviewed before use. Whey-arm sodium and osmolality were not verified; unknown mineral contributions remain.',basis:'Trial-wide sodium range 34–45 mmol/L and protein range 40–48 g/L; whey arm used 32 g/L glucose. Default targets of 40 mmol/L sodium and 45 g/L protein are approximations. Sodium chloride is the sole added electrolyte in this adaptation. Label sodium and calcium are modelled; water minerals, whey chloride, potassium and other unmeasured constituents are not. Final-volume basis is a modelling choice, not an exact trial preparation.',method:'Experimental calculation only. Use the specified powder and accurate scales; make up to the stated final volume with safe drinking water. No validated storage or osmolality claim.',sources:[{title:'Rud et al. Clinical Nutrition 2024;43:1747–1758',url:'https://pubmed.ncbi.nlm.nih.gov/38850996/'}]});
+}
 export function calculate(recipe){
- const values=Object.fromEntries(SPECIES.map(x=>[x,0]));const unknown=[];let alkali=0;
+ const values=Object.fromEntries(SPECIES.map(x=>[x,0]));const unknown=[];const unknownSpecies=new Set();let alkali=0,proteinGL=0,wheyCarbohydrateGL=0,hasWhey=false;
  for(const row of recipe.ingredients){const def=INGREDIENTS[row.id];if(!def)throw Error('Unknown ingredient');if(!row.amount)continue;
-  if(row.id==='losaltLabel'){
+  if(row.id==='wheyIsolate'){
+   const wpi=validateWheySpec(row.wpi);hasWhey=true;proteinGL+=row.amount*wpi.proteinPercent/100;wheyCarbohydrateGL+=row.amount*wpi.carbohydrateG100/100;
+   values.sodium+=row.amount*wpi.sodiumMg100/100/22.98976928;values.calcium+=row.amount*wpi.calciumMg100/100/40.078;
+   for(const key of SPECIES)if(!['sodium','calcium'].includes(key))unknownSpecies.add(key);
+   unknown.push('Whey: unmeasured minerals and carbohydrate species; osmolality not established');
+  }else if(row.id==='losaltLabel'){
    const na=row.amount*133/22.98976928,k=row.amount*346/39.0983;values.sodium+=na;values.potassium+=k;values.chloride+=na+k;unknown.push('LoSalt anticaking ingredients; chloride inferred');
   }else if(row.id==='losalt'){
    if(!Number.isFinite(row.naclPercent)||!Number.isFinite(row.kclPercent)){unknown.push(def.name);continue;}
@@ -143,7 +167,7 @@ export function calculate(recipe){
   }else if(def.mw){const mmol=row.amount*1000/def.mw;alkali+=mmol*(ALKALI_EQUIV[row.id]||0);for(const [key,mult]of Object.entries(def.ions))values[key]+=mmol*mult;}
   else unknown.push(def.name);
  }
- return {values,alkali,unknown,osmolarity:unknown.length?null:Object.values(values).reduce((a,b)=>a+b,0)};
+ return {values,alkali,unknown,unknownSpecies:[...unknownSpecies],hasWhey,proteinGL,wheyCarbohydrateGL,osmolarity:unknown.length?null:Object.values(values).reduce((a,b)=>a+b,0)};
 }
 export function spoonMeasure(recipe,row,volume){
  if(!recipe.spoons||!recipe.spoons[row.id])return null;
@@ -159,7 +183,7 @@ function validateBaseOptions(r){
 }
 export function validateRecipe(r){
  if(!r||typeof r.id!=='string'||!/^[a-z0-9-]{1,80}$/.test(r.id)||typeof r.name!=='string'||!r.name.trim()||r.name.length>100||typeof r.version!=='string'||r.version.length>40||!Array.isArray(r.ingredients)||!r.ingredients.length||r.ingredients.length>20)throw Error('Invalid recipe');
- const seen=new Set();for(const x of r.ingredients){if(!INGREDIENTS[x.id]||seen.has(x.id)||!Number.isFinite(x.amount)||x.amount<0||x.amount>1000)throw Error('Invalid ingredient amount');seen.add(x.id);if(x.id==='losalt'){for(const key of ['naclPercent','kclPercent'])if(x[key]!==undefined&&(!Number.isFinite(x[key])||x[key]<0||x[key]>100))throw Error('Invalid LoSalt percentage');if((x.naclPercent??0)+(x.kclPercent??0)>100)throw Error('Salt percentages exceed 100%');}}
+ const seen=new Set();for(const x of r.ingredients){if(!INGREDIENTS[x.id]||seen.has(x.id)||!Number.isFinite(x.amount)||x.amount<0||x.amount>1000)throw Error('Invalid ingredient amount');seen.add(x.id);if(x.id==='wheyIsolate')validateWheySpec(x.wpi);if(x.id==='losalt'){for(const key of ['naclPercent','kclPercent'])if(x[key]!==undefined&&(!Number.isFinite(x[key])||x[key]<0||x[key]>100))throw Error('Invalid LoSalt percentage');if((x.naclPercent??0)+(x.kclPercent??0)>100)throw Error('Salt percentages exceed 100%');}}
  if(r.spoons)for(const [id,x]of Object.entries(r.spoons)){if(!seen.has(id)||!Number.isFinite(x.count)||x.count<=0||!Number.isFinite(x.size)||x.size<=0||x.size>15)throw Error('Invalid spoon measure');}
  if(r.published)for(const [key,val]of Object.entries(r.published))if(!SPECIES.includes(key)||!Number.isFinite(val)||val<0||val>5000)throw Error('Invalid composition');
  if(r.compositionMode!==undefined&&!['calculated','published'].includes(r.compositionMode))throw Error('Invalid composition mode');

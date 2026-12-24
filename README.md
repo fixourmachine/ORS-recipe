@@ -92,3 +92,9 @@ Standard Dioralyte, 8 sachets/L and double strength have a **Model from raw powd
 - LoSalt Original uses the specified UK label values and inferred chloride. A swap is refused if its sodium and chloride cannot be offset by the available table salt. A commercial sachet reference is not a raw-powder recipe.
 
 Published product composition is kept separate from calculated raw-ingredient composition. Unknown pH values remain unreported, and osmotic values are identified as reported, declared or calculated.
+
+### Experimental formulation tools (app 1.5.8)
+
+The Custom recipes disclosure includes arithmetic interpolation between supported nominal electrolyte/glucose models. The calculated result retains each parent, the fraction and the warning that clinical equivalence and suitability are unverified. Water-added and final-volume conventions are not physically identical. The formulation reference button links to the original product, specialist dilution guidance, or inherited sources, as appropriate. Existing published recipe data and the ordinary preparation workflow are unchanged.
+
+Regression tests: `node --test test/*.test.mjs tests/*.test.mjs test-interpolation.mjs test-recipe-source.mjs`. These test arithmetic/stoichiometry, existing raw-powder substitutions and preparation checklists, the new source disclosure and saved interpolation provenance, and the offline asset manifest. They do not establish clinical safety or measured osmolality.

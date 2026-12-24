@@ -1,0 +1,12 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {sourceInfo} from './recipe-source.mjs';
+const gstt={title:'Hospital guidance',url:'https://www.guysandstthomas.nhs.uk/health-information/oral-rehydration-salts'};
+const spc={title:'Manufacturer',url:'https://www.medicines.org.uk/emc/product/2770/smpc'};
+const bifa={title:'BIFA',url:'https://www.bapen.org.uk/pdfs/bifa/bifa-top-tips-series-30.pdf'};
+test('specialist regimen prioritises dilution guidance and also links to SmPC',()=>{const x=sourceInfo({id:'dioralyte-8',sources:[spc,bifa,gstt]});assert.equal(x.links[0].url,gstt.url);assert.equal(x.links[1].url,spc.url);});
+test('manufacturer reference for standard product',()=>assert.equal(sourceInfo({id:'dioralyte',sources:[gstt,spc]}).links[0].url,spc.url));
+test('interpolation displays both parent references without claiming validation',()=>{const x=sourceInfo({id:'local-x',local:true,interpolation:{parentA:{id:'st-marks',name:'St Mark’s'},parentB:{id:'dioralyte-8',name:'Dioralyte'}},sources:[bifa,gstt,spc]});assert.equal(x.links[0].url,bifa.url);assert.equal(x.links[1].url,gstt.url);assert.match(x.note,/No direct published validation/);});
+test('custom and shared references are inherited',()=>{for(const r of [{local:true},{shared:true}])assert.equal(sourceInfo({...r,sources:[spc]}).heading,'Inherited references');});
+test('modified and raw-powder formulas are not directly validated',()=>{for(const [r,o] of [[{id:'st-marks'},{modified:true}],[{id:'dioralyte-8-raw',referenceId:'dioralyte-8'},{}]])assert.match(sourceInfo({...r,sources:[bifa,gstt,spc]},o).note,/not directly validated/);});
+test('new recipes can designate a primary reference',()=>assert.equal(sourceInfo({id:'new',sources:[spc,{...bifa,primary:true}]}).links[0].url,bifa.url));
+test('no source and unsafe URL are suppressed',()=>{assert.equal(sourceInfo({sources:[]}),null);assert.equal(sourceInfo({sources:[{title:'Unsafe',url:'javascript:alert(1)'}]}),null);});
+test('unknown formula uses neutral fallback, not a historical claim',()=>assert.equal(sourceInfo({id:'future',sources:[spc]}).links[0].kind,'Listed formulation reference'));

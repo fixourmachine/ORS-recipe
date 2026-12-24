@@ -8,10 +8,13 @@ let appInstance=0;
 async function bootApp(hash='',storage=new Map()){
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  class Element {
-  constructor(){this.children=[];this.hidden=false;this.disabled=false;this.text='';this.events={};this.attributes={};this.dataset={};const classes=new Set();this.classList={add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,force=!classes.has(c)){if(force)classes.add(c);else classes.delete(c);return force;}};}
+  constructor(){this.children=[];this.style={};this.hidden=false;this.disabled=false;this.text='';this.events={};this.attributes={};this.dataset={};const classes=new Set();this.classList={add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,force=!classes.has(c)){if(force)classes.add(c);else classes.delete(c);return force;}};}
   set textContent(text){this.text=String(text);}
   get textContent(){return this.text+this.children.map(n=>n.textContent).join(' ');}
   append(...children){for(const child of children){child.parentElement=this;this.children.push(child);}}
+  before(child){const parent=this.parentElement; if(parent){child.parentElement=parent;parent.children.splice(parent.children.indexOf(this),0,child);}}
+  after(child){const parent=this.parentElement; if(parent){child.parentElement=parent;parent.children.splice(parent.children.indexOf(this)+1,0,child);}}
+  contains(child){return child===this||this.children.some(e=>e.contains(child));}
   prepend(child){child.parentElement=this;this.children.unshift(child);}
   replaceChildren(){this.children=[];this.text='';}
   remove(){this.parentElement.children=this.parentElement.children.filter(child=>child!==this);}
@@ -35,11 +38,12 @@ async function bootApp(hash='',storage=new Map()){
   element.hidden=/\s+hidden(?=\s|>)/.test(tag);
   return [id,element];
  }));
- const get=id=>elements.get(id);
+ const root=new Element();root.append(...elements.values());
+ const get=id=>elements.get(id)||root.findAll(el=>el.id===id)[0];
  const pack=readFileSync(new URL('../data/recipes-v3.json',import.meta.url),'utf8');
  const location=new URL(`https://example.invalid/ors/${hash}`);
  const shares=[],copies=[];
- const globals={document:{documentElement:new Element(),getElementById:get,createElement:()=>new Element(),querySelectorAll:()=>[]},
+ const globals={document:{documentElement:new Element(),getElementById:get,createElement:()=>new Element(),querySelectorAll:()=>[],addEventListener(){}},
   window:{addEventListener(){}},matchMedia:()=>({matches:false,addEventListener(){}}),
   location,history:{replaceState(_state,_title,url){location.hash=url.hash;}},
   navigator:{onLine:true,userAgent:'Test',share:async values=>{shares.push(values);},clipboard:{writeText:async value=>{copies.push(value);}}},localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
@@ -50,7 +54,7 @@ async function bootApp(hash='',storage=new Map()){
  await import(`../app.js?interface-test=${++appInstance}`);
  for(let i=0;i<20&&get('workspace').hidden;i++)await new Promise(r=>setTimeout(r,10));
  assert.equal(get('workspace').hidden,false);
- return {get,select,enterVolume,location,shares,copies,storage};
+ return {get,select,enterVolume,location,shares,copies,storage,root};
 }
 
 const stateFromHash=hash=>JSON.parse(Buffer.from(new URLSearchParams(hash.slice(1)).get('s'),'base64url'));
@@ -345,13 +349,57 @@ test('offline shell precaches current assets and keeps the household recipe out 
  const html=read('index.html'),app=read('app.js'),style=read('style.css'),sw=read('sw.js');
  const shellUrls=[
   html.match(/href="(\.\/style\.css[^"]+)"/)?.[1],
-  html.match(/src="(\.\/app\.js[^"]+)"/)?.[1],
+  ...[...html.matchAll(/<script type="module" src="(\.\/[^"]+)"/g)].map(match=>match[1]),
   ...[...app.matchAll(/from '(\.\/[^']+)'/g)].map(match=>match[1]),
   style.match(/@import url\('(\.\/tokens\.css[^']+)'\)/)?.[1]
  ];
- assert.equal(shellUrls.length,5);
+ assert.ok(shellUrls.some(url=>url?.includes('interpolation.js')));
+ assert.ok(shellUrls.some(url=>url?.includes('recipe-source.mjs')));
+ assert.ok(!shellUrls.some(url=>url?.includes('protein-research.mjs')));
+ assert.doesNotMatch(sw,/protein-research/);
+ assert.doesNotMatch(html,/id="protein-research"/);
  const packUrl=app.match(/['"](\.\/data\/recipes-v3\.json)['"]/)?.[1];
  for(const url of [...shellUrls,packUrl]) assert.ok(url&&sw.includes("'"+url+"'"), 'Missing offline entry: '+url);
  const legacyPack=JSON.parse(read('data/recipes-v2.json'));
  assert.equal(legacyPack.recipes.some(recipe=>recipe.id==='household-sugar-salt'),false);
+});
+
+test('interpolation integrates with current recipe selection and retains experimental provenance on save and reload',async()=>{
+ const app=await bootApp();
+ app.select('recipe','st-marks');
+ const panel=app.get('interpolation-panel');
+ panel.open=true;panel.events.toggle();
+ const a=app.get('interp-a'),b=app.get('interp-b'),range=app.get('interp-fraction');
+ assert.ok(a.children.some(o=>o.value==='st-marks'));
+ assert.ok(b.children.some(o=>o.value==='dioralyte-8'));
+ a.value='st-marks';b.value='dioralyte-8';range.value='50';range.events.input();
+ const form=panel.children[1];
+ assert.match(form.textContent,/16.0 mmol\/L/);
+ const name=app.get('interp-name');name.value='Experimental midpoint';name.events.input();
+ form.events.submit({preventDefault(){}});
+ assert.match(app.get('current-name').textContent,/Experimental midpoint/);
+ assert.match(app.get('recipe-warning').textContent,/not a validated ORS/);
+ assert.match(app.get('print-warning').textContent,/not a validated ORS/);
+ const saved=JSON.parse(app.storage.get('ors-local-v1'))[0];
+ assert.equal(saved.interpolation.fraction,.5);
+ assert.equal(saved.interpolation.parentA.id,'st-marks');
+ assert.equal(saved.interpolation.parentB.id,'dioralyte-8');
+ const next=await bootApp('',app.storage);
+ next.select('recipe',saved.id);
+ assert.match(next.get('recipe-warning').textContent,/not a validated ORS/);
+ assert.equal(stateFromHash(next.location.hash).custom.interpolation.fraction,.5);
+});
+
+test('source disclosure switches from manufacturer to dilution guidance and raw-model caution',async()=>{
+ const app=await bootApp();
+ const panel=app.get('recipe-source-panel');
+ const trigger=app.root.findAll(el=>el.getAttribute('aria-label')==='Formulation reference')[0];
+ app.select('recipe','dioralyte');trigger.events.click();
+ assert.equal(panel.hidden,false);
+ assert.ok(panel.findAll(el=>el.href).some(el=>el.href.includes('/product/2770/')));
+ app.select('recipe','dioralyte-8');trigger.events.click();
+ assert.equal(panel.hidden,false);
+ assert.match(panel.textContent,/Specialist dilution guidance/);
+ app.get('recipe-view').onclick();trigger.events.click();
+ assert.match(panel.textContent,/not directly validated/);
 });

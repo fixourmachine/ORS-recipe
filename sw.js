@@ -1,6 +1,6 @@
-const VERSION='1.5.9',CACHE=`ors-shell-${VERSION}`;
+const VERSION='1.5.10',CACHE=`ors-shell-${VERSION}`;
 const ROOT=new URL('./',self.location.href);
-const FILES=['./','./index.html','./app.js?v=1.5.9','./recipe-source.mjs?v=1','./interpolation.js?v=1','./prep.js?v=1.5.9','./model.js?v=1.5.9','./style.css?v=1.5.9','./tokens.css?v=1.5.9','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./data/recipes-v3.json'];
+const FILES=['./','./index.html','./app.js?v=1.5.10','./recipe-source.mjs?v=2','./interpolation.js?v=1','./prep.js?v=1.5.10','./model.js?v=1.5.10','./style.css?v=1.5.10','./tokens.css?v=1.5.10','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./data/recipes-v3.json'];
 const absolute=p=>new URL(p,ROOT).href;
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(path=>new Request(absolute(path),{cache:'reload'})))));});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('ors-shell-')&&key!==CACHE)await caches.delete(key);await self.clients.claim();})());});

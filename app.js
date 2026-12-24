@@ -1,7 +1,7 @@
-import {createPrepView} from './prep.js?v=1.5.9';
-import {APP_VERSION,INGREDIENTS,BASE_INGREDIENTS,SPECIES,GLUCOSE_INGREDIENTS,baseChoices,compositionDelta,wholeSachetReference,rawPowderModel,calculate,scaleRows,spoonMeasure,validateRecipe,makeWheyRecipe,validatePack,validVolume,format,compareVersions,withBase,withGlucose,withLoSalt,defaultBaseChoice,encodeShareState,decodeShareState} from './model.js?v=1.5.9';
+import {createPrepView} from './prep.js?v=1.5.10';
+import {APP_VERSION,INGREDIENTS,BASE_INGREDIENTS,SPECIES,GLUCOSE_INGREDIENTS,baseChoices,compositionDelta,wholeSachetReference,rawPowderModel,calculate,scaleRows,spoonMeasure,validateRecipe,makeWheyRecipe,validatePack,validVolume,format,compareVersions,withBase,withGlucose,withLoSalt,defaultBaseChoice,encodeShareState,decodeShareState} from './model.js?v=1.5.10';
 import {mountInterpolation} from './interpolation.js?v=1';
-import {mountRecipeSource} from './recipe-source.mjs?v=1';
+import {mountRecipeSource} from './recipe-source.mjs?v=2';
 const $=id=>document.getElementById(id), text=(id,value)=>$(id).textContent=value;
 const recipeSourceUI=mountRecipeSource($('recipe'));
 const HOME_RECIPE = 'household-sugar-salt';
@@ -73,6 +73,7 @@ function selectRecipe(next, reset = true) {
  const previousId = recipe?.id;
  recipe = next;
  $('recipe').value = recipe.id;
+ $('recipe').title = displayName(recipe);
  if (recipe.id === HOME_RECIPE) volume = 1000;
  if (reset) {
   resetSubstitutions();
@@ -549,7 +550,17 @@ function previewWhey(){
  try{
   const {generated,batch}=wheyInput(),c=calculate(generated),w=generated.ingredients[0],rows=scaleRows(generated,batch);
   const intrinsic=w.amount*w.wpi.sodiumMg100/100/22.98976928;
-  text('whey-preview',batch+' mL: '+rows.map(x=>INGREDIENTS[x.id].name+' '+format(x.amount,3)+' g').join('; ')+'. As-sold protein purity '+format(w.wpi.proteinPercent,2)+'%; protein '+format(c.proteinGL,2)+' g/L; sodium '+format(c.values.sodium,2)+' mmol/L (intrinsic '+format(intrinsic,2)+', added '+format(c.values.sodium-intrinsic,2)+'); calcium '+format(c.values.calcium,2)+' mmol/L. Other minerals and osmolality not established.');
+  text('whey-preview',[
+   format(batch,3)+' mL final volume',
+   'Whey protein isolate: '+format(rows[0].amount,3)+' g',
+   'Anhydrous glucose: '+format(rows[1].amount,3)+' g',
+   'Table salt: '+format(rows[2].amount,3)+' g',
+   '',
+   'Protein: '+format(c.proteinGL,2)+' g/L (as-sold purity '+format(w.wpi.proteinPercent,2)+'%)',
+   'Sodium: '+format(c.values.sodium,2)+' mmol/L (intrinsic '+format(intrinsic,2)+', added '+format(c.values.sodium-intrinsic,2)+')',
+   'Calcium: '+format(c.values.calcium,2)+' mmol/L',
+   'Other minerals and osmolality not established.'
+  ].join('\n'));
   $('whey-error').hidden=true;$('whey-save').disabled=!booted;
  }catch(e){text('whey-preview','');text('whey-error',e.message);$('whey-error').hidden=false;$('whey-save').disabled=true;}
 }

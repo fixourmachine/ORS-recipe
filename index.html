@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./style.css?v=1.5.9">
+  <link rel="stylesheet" href="./style.css?v=1.5.10">
   <title>ORS Recipes</title>
 </head>
 <body>
@@ -184,21 +184,34 @@
           <summary>Whey-based ORS calculator</summary>
           <p class="small muted">Rud et al. (2024) adaptation. Trial-wide sodium 34–45 mmol/L, protein 40–48 g/L; whey arm added glucose 32 g/L. The defaults approximate the reported ranges; this is not a verified reproduction. Contains milk.</p>
           <form id="whey-form">
-            <label for="whey-name">Recipe name</label><input id="whey-name" maxlength="100" required>
-            <label for="whey-volume">Batch volume (mL)</label><input id="whey-volume" type="number" min="50" max="5000" step="any" required>
-            <label for="whey-protein">Target protein (g/L)</label><input id="whey-protein" type="number" min="0.01" max="1000" step="any" required>
-            <label for="whey-basis">Protein label basis</label><select id="whey-basis"><option value="sold">As sold</option><option value="dry">Dry basis</option></select>
-            <label for="whey-purity">Protein purity (%)</label><input id="whey-purity" type="number" min="0.01" max="100" step="any" required>
-            <div id="whey-moisture-row" hidden><label for="whey-moisture">Moisture (%)</label><input id="whey-moisture" type="number" min="0" max="99" step="any"></div>
+            <div class="whey-field whey-name"><label for="whey-name">Recipe name</label><input id="whey-name" maxlength="100" required></div>
+            <fieldset class="whey-group">
+              <legend>Formulation targets</legend>
+              <div class="whey-fields">
+                <div class="whey-field"><label for="whey-volume">Batch volume (mL)</label><input id="whey-volume" type="number" min="50" max="5000" step="any" required></div>
+                <div class="whey-field"><label for="whey-protein">Target protein (g/L)</label><input id="whey-protein" type="number" min="0.01" max="1000" step="any" required></div>
+                <div class="whey-field"><label for="whey-target-na">Target total sodium (mmol/L)</label><input id="whey-target-na" type="number" min="0" max="5000" step="any" required></div>
+                <div class="whey-field"><label for="whey-glucose">Added anhydrous glucose (g/L)</label><input id="whey-glucose" type="number" min="0" max="1000" step="any" required></div>
+              </div>
+            </fieldset>
+            <fieldset class="whey-group">
+              <legend>Whey powder specification</legend>
+              <div class="whey-fields">
+                <div class="whey-field"><label for="whey-basis">Protein label basis</label><select id="whey-basis"><option value="sold">As sold</option><option value="dry">Dry basis</option></select></div>
+                <div class="whey-field"><label for="whey-purity">Protein purity (%)</label><input id="whey-purity" type="number" min="0.01" max="100" step="any" required></div>
+                <div class="whey-field" id="whey-moisture-row" hidden><label for="whey-moisture">Moisture (%)</label><input id="whey-moisture" type="number" min="0" max="99" step="any"></div>
+                <div class="whey-field"><label for="whey-na">Intrinsic sodium (mg/100 g powder)</label><input id="whey-na" type="number" min="0" step="any" required></div>
+                <div class="whey-field"><label for="whey-ca">Intrinsic calcium (mg/100 g powder)</label><input id="whey-ca" type="number" min="0" step="any" required></div>
+                <div class="whey-field"><label for="whey-carb">Intrinsic carbohydrate (g/100 g powder)</label><input id="whey-carb" type="number" min="0" max="100" step="any" required></div>
+              </div>
+            </fieldset>
             <p class="small muted">Bacarel/Arla: 92% minimum dry basis, up to 6% moisture; 90% as-sold is provisional. Check your actual label.</p>
-            <label for="whey-na">Intrinsic sodium (mg/100 g powder)</label><input id="whey-na" type="number" min="0" step="any" required>
-            <label for="whey-ca">Intrinsic calcium (mg/100 g powder)</label><input id="whey-ca" type="number" min="0" step="any" required>
-            <label for="whey-carb">Intrinsic carbohydrate (g/100 g powder)</label><input id="whey-carb" type="number" min="0" max="100" step="any" required>
-            <label for="whey-glucose">Added anhydrous glucose (g/L)</label><input id="whey-glucose" type="number" min="0" max="1000" step="any" required>
-            <label for="whey-target-na">Target total sodium (mmol/L)</label><input id="whey-target-na" type="number" min="0" max="5000" step="any" required>
-            <p id="whey-preview" class="small" role="status"></p>
-            <p id="whey-error" class="error" role="alert" hidden></p>
-            <button class="primary" id="whey-save" type="submit" disabled>Add to custom recipes</button>
+            <section class="whey-result" aria-labelledby="whey-result-title">
+              <h3 id="whey-result-title">Calculated recipe</h3>
+              <p id="whey-preview" class="small" role="status"></p>
+              <p id="whey-error" class="error" role="alert" hidden></p>
+            </section>
+            <div class="whey-save-actions"><button class="primary" id="whey-save" type="submit" disabled>Add to custom recipes</button></div>
           </form>
         </details>
         <p id="save-result" class="small" role="status"></p>
@@ -258,6 +271,6 @@
   <footer><p id="print-source"></p><p id="print-generated"></p></footer>
 </section>
 <noscript><p>This calculator needs JavaScript. Enable it, then load once online for offline use.</p></noscript>
-<script type="module" src="./app.js?v=1.5.9"></script>
+<script type="module" src="./app.js?v=1.5.10"></script>
 </body>
 </html>

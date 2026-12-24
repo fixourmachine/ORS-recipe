@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./style.css?v=1.5.6">
+  <link rel="stylesheet" href="./style.css?v=1.5.7">
   <title>ORS Recipes</title>
 </head>
 <body>
@@ -218,6 +218,39 @@
     </div>
   </div>
 
+  <details class="disclosure" id="protein-research">
+    <summary>Whey &amp; caseinate research</summary>
+    <p class="small warning"><strong>Research only.</strong> These are not preparation-ready recipes or substitutes for a prescribed ORS. Milk proteins are unsuitable for people with a milk protein allergy.</p>
+    <h3>Ileostomy crossover trial · Rud et al. (2024)</h3>
+    <p class="small">The study compared whey isolate, caseinate and whey hydrolysate. Across the three study solutions, reported protein was 40–48 g/L, sodium 34–45 mmol/L and measured osmolality 248–270 mOsm/kg. Ileostomy output did not significantly change. These ranges are not a recipe or targets for your own powder.</p>
+    <p><a href="https://pubmed.ncbi.nlm.nih.gov/38850996/">Read the trial</a></p>
+    <h3>Whey isolate v2.3 · patent-reported pilot</h3>
+    <p class="small">Reported for the original ready-to-drink product: protein 45 g/L; sodium 75, glucose 111, magnesium 10 and bicarbonate 21 mmol/L. The patent reports four participants over 5–7 days. These data do not establish equivalence to high-sodium ORS.</p>
+    <p><a href="https://patents.google.com/patent/WO2025073885A1/en">Read patent example 2</a></p>
+    <h3>Compare a protein powder label</h3>
+    <p class="small">Enter values per 100 g of powder, not per serving. Leave unlisted values blank. These results are the contribution from the powder only, not totals for a recipe. No salt adjustments, total osmolality, storage advice or preparation instructions are calculated.</p>
+    <div id="protein-powder-panel" hidden>
+      <fieldset>
+        <legend>Powder profile</legend>
+        <label>Powder <select id="protein-powder-type"><option value="wpi">Whey protein isolate</option><option value="caseinate">Calcium caseinate</option></select></label>
+        <p><label>Protein (g/100 g) <input id="protein-label-protein" type="number" inputmode="decimal" min="0" max="100" step="any"></label></p>
+        <p><label>Lactose (g/100 g) <input id="protein-label-lactose" type="number" inputmode="decimal" min="0" max="100" step="any"></label></p>
+        <p><label>Sodium (mg/100 g) <input id="protein-label-sodium" type="number" inputmode="decimal" min="0" max="100000" step="any"></label></p>
+        <p><label>Potassium (mg/100 g) <input id="protein-label-potassium" type="number" inputmode="decimal" min="0" max="100000" step="any"></label></p>
+        <p><label>Chloride (mg/100 g) <input id="protein-label-chloride" type="number" inputmode="decimal" min="0" max="100000" step="any"></label></p>
+        <p><label>Calcium (mg/100 g) <input id="protein-label-calcium" type="number" inputmode="decimal" min="0" max="100000" step="any"></label></p>
+        <p><label>Magnesium (mg/100 g) <input id="protein-label-magnesium" type="number" inputmode="decimal" min="0" max="100000" step="any"></label></p>
+        <p><label>Phosphorus (mg/100 g) <input id="protein-label-phosphorus" type="number" inputmode="decimal" min="0" max="100000" step="any"></label></p>
+        <button id="protein-profile-save" type="button">Save this label on this device</button>
+        <p id="protein-profile-status" class="small" role="status"></p>
+      </fieldset>
+      <p><label>Powder mass (g) <input id="protein-grams" type="number" inputmode="decimal" min="0" max="10000" step="any"></label></p>
+      <p><label>Comparison volume (mL) <input id="protein-volume" type="number" inputmode="decimal" min="0" max="1000000" step="any"></label></p>
+      <p id="protein-result-note" class="small" role="status"></p>
+      <ul id="protein-result" class="small"></ul>
+    </div>
+  </details>
+
   <details class="disclosure" id="recipe-info">
     <summary>Offline access</summary>
     <div class="statusline"><span id="connection" role="status">Loading recipes…</span></div>
@@ -237,6 +270,7 @@
   <footer><p id="print-source"></p><p id="print-generated"></p></footer>
 </section>
 <noscript><p>This calculator needs JavaScript. Enable it, then load once online for offline use.</p></noscript>
-<script type="module" src="./app.js?v=1.5.6"></script>
+<script type="module" src="./app.js?v=1.5.7"></script>
+<script type="module" src="./protein-research.mjs?v=1"></script>
 </body>
 </html>

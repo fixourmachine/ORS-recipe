@@ -39,9 +39,10 @@ export function sourceInfo(recipe,{modified=false}={}){
  return {heading:'Formulation reference',note:derived?'Reference for the original formula or product; this calculated or modified version is not directly validated.':'Reference for the selected formulation; not necessarily the earliest historical publication.',links};
 }
 export function mountRecipeSource(select){
- const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:.35rem;min-width:0';
- select.before(row);row.append(select);select.style.flex='1 1 0';select.style.minWidth='0';
- const wrap=document.createElement('div');wrap.style.cssText='flex:0 0 44px';row.append(wrap);
+ const row=document.createElement('div');row.className='recipe-select-row';
+ select.before(row);row.append(select);
+ const wrap=document.createElement('div');wrap.className='recipe-source-trigger';
+ document.getElementById('recipe-label').append(wrap);
  const trigger=document.createElement('button');trigger.type='button';trigger.textContent='ⓘ';trigger.setAttribute('aria-label','Formulation reference');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls','recipe-source-panel');trigger.style.cssText='min-width:44px;width:44px;height:44px;padding:0;background:transparent;color:inherit;border:0;font-size:1.4rem;cursor:pointer';wrap.append(trigger);
  const panel=document.createElement('div');panel.id='recipe-source-panel';panel.hidden=true;panel.setAttribute('aria-label','Formulation references');panel.style.cssText='margin:.4rem 0;padding:.65rem .8rem;border:1px solid currentColor;border-radius:.6rem;overflow-wrap:anywhere';row.after(panel);
  let pinned=false,infoKey='';
@@ -50,8 +51,8 @@ export function mountRecipeSource(select){
  trigger.addEventListener('click',()=>{if(pinned){close();}else{pinned=true;toggle(true);}});
  // Hover is an enhancement, never required. The panel stays open while the pointer moves into its links.
  trigger.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')toggle(true);});
- row.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!pinned&&!panel.contains(e.relatedTarget))toggle(false);});
- panel.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!pinned&&!row.contains(e.relatedTarget)&&!panel.contains(document.activeElement))toggle(false);});
+ wrap.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!pinned&&!panel.contains(e.relatedTarget))toggle(false);});
+ panel.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!pinned&&!wrap.contains(e.relatedTarget)&&!panel.contains(document.activeElement))toggle(false);});
  trigger.addEventListener('focus',()=>toggle(true));
  trigger.addEventListener('focusout',e=>{if(!pinned&&!panel.contains(e.relatedTarget))toggle(false);});
  panel.addEventListener('focusout',e=>{if(!pinned&&!panel.contains(e.relatedTarget)&&e.relatedTarget!==trigger)toggle(false);});
